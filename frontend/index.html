@@ -1,0 +1,633 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Nearby Store Finder</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --bg: #f9f9f7; --surface: #ffffff; --border: #e8e8e4; --border-dark: #d0d0ca;
+    --text: #1a1a18; --text-muted: #888880; --accent: #1a1a18; --accent-hover: #333330;
+    --success: #2d6a4f; --success-bg: #f0faf4; --error: #c0392b; --error-bg: #fdf0ef;
+    --radius: 10px; --radius-sm: 6px;
+  }
+  body { font-family: 'DM Sans', sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; font-size: 15px; }
+  .app { display: flex; min-height: 100vh; }
+  .sidebar { width: 220px; background: var(--surface); border-right: 1px solid var(--border); padding: 28px 0; position: fixed; top: 0; left: 0; bottom: 0; display: flex; flex-direction: column; z-index: 10; }
+  .sidebar-logo { padding: 0 24px 28px; border-bottom: 1px solid var(--border); margin-bottom: 16px; }
+  .sidebar-logo h1 { font-size: 14px; font-weight: 500; }
+  .sidebar-logo p { font-size: 11px; color: var(--text-muted); margin-top: 2px; font-family: 'DM Mono', monospace; }
+  .nav-item { display: flex; align-items: center; gap: 10px; padding: 9px 24px; font-size: 13.5px; color: var(--text-muted); cursor: pointer; transition: all 0.15s; border-left: 2px solid transparent; }
+  .nav-item:hover { color: var(--text); background: var(--bg); }
+  .nav-item.active { color: var(--text); border-left-color: var(--accent); background: var(--bg); font-weight: 500; }
+  .nav-section { font-size: 10px; font-weight: 500; letter-spacing: 0.08em; color: var(--text-muted); padding: 16px 24px 6px; text-transform: uppercase; }
+  .sidebar-footer { margin-top: auto; padding: 16px 24px; border-top: 1px solid var(--border); }
+  .token-badge { font-size: 11px; font-family: 'DM Mono', monospace; color: var(--text-muted); background: var(--bg); padding: 6px 10px; border-radius: var(--radius-sm); border: 1px solid var(--border); word-break: break-all; line-height: 1.4; margin-bottom: 10px; }
+  .token-badge.has-token { color: var(--success); border-color: #a8d5b8; background: var(--success-bg); }
+  .btn-logout { width: 100%; padding: 8px; border-radius: var(--radius-sm); font-size: 13px; font-weight: 500; font-family: 'DM Sans', sans-serif; cursor: pointer; background: var(--error-bg); color: var(--error); border: 1px solid #f0c0bc; transition: all 0.15s; display: none; }
+  .btn-logout:hover { background: #fae0de; }
+  .btn-logout.show { display: block; }
+  .main { margin-left: 220px; flex: 1; padding: 40px; }
+  .page { display: none; }
+  .page.active { display: block; animation: fadeIn 0.2s ease; }
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; } }
+  .page-header { margin-bottom: 28px; }
+  .page-header h2 { font-size: 22px; font-weight: 500; letter-spacing: -0.02em; }
+  .page-header p { font-size: 13.5px; color: var(--text-muted); margin-top: 4px; }
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 28px; margin-bottom: 16px; }
+  .form-group { margin-bottom: 16px; }
+  label { display: block; font-size: 13px; font-weight: 500; color: var(--text); margin-bottom: 6px; }
+  .label-hint { font-size: 11px; color: var(--text-muted); font-weight: 400; margin-left: 6px; }
+  input { width: 100%; padding: 10px 14px; border: 1px solid var(--border); border-radius: var(--radius-sm); font-size: 14px; font-family: 'DM Sans', sans-serif; color: var(--text); background: var(--bg); transition: border-color 0.15s; outline: none; }
+  input:focus { border-color: var(--accent); background: white; }
+  .input-with-btn { display: flex; gap: 8px; }
+  .input-with-btn input { flex: 1; }
+  .coords-display { display: flex; gap: 8px; margin-top: 8px; }
+  .coord-box { flex: 1; padding: 8px 12px; background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius-sm); font-family: 'DM Mono', monospace; font-size: 12px; color: var(--text-muted); }
+  .coord-box.filled { color: var(--success); border-color: #a8d5b8; background: var(--success-bg); }
+  .btn { display: inline-flex; align-items: center; gap: 8px; padding: 10px 20px; border-radius: var(--radius-sm); font-size: 14px; font-weight: 500; font-family: 'DM Sans', sans-serif; cursor: pointer; transition: all 0.15s; border: none; white-space: nowrap; }
+  .btn-primary { background: var(--accent); color: white; }
+  .btn-primary:hover { background: var(--accent-hover); }
+  .btn-outline { background: transparent; color: var(--text); border: 1px solid var(--border-dark); }
+  .btn-outline:hover { background: var(--bg); }
+  .btn-location { background: #f0f7ff; color: #1a6bbf; border: 1px solid #b8d4f0; font-size: 13px; padding: 8px 14px; }
+  .btn-location:hover { background: #e0efff; }
+  .alert { padding: 12px 16px; border-radius: var(--radius-sm); font-size: 13.5px; margin-bottom: 16px; display: none; }
+  .alert.show { display: block; }
+  .alert-success { background: var(--success-bg); color: var(--success); border: 1px solid #a8d5b8; }
+  .alert-error { background: var(--error-bg); color: var(--error); border: 1px solid #f0c0bc; }
+  .store-list { display: flex; flex-direction: column; gap: 10px; }
+  .store-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 18px 20px; display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; transition: border-color 0.15s; }
+  .store-card:hover { border-color: var(--border-dark); }
+  .store-info h3 { font-size: 15px; font-weight: 500; }
+  .store-info p { font-size: 13px; color: var(--text-muted); margin-top: 2px; }
+  .store-coords { font-family: 'DM Mono', monospace; font-size: 11px; color: var(--text-muted); margin-top: 6px; background: var(--bg); padding: 3px 8px; border-radius: 4px; display: inline-block; }
+  .store-actions { display: flex; gap: 8px; flex-shrink: 0; }
+  .icon-btn { width: 32px; height: 32px; border-radius: var(--radius-sm); border: 1px solid var(--border); background: transparent; cursor: pointer; font-size: 14px; display: flex; align-items: center; justify-content: center; transition: all 0.15s; }
+  .icon-btn:hover { background: var(--bg); }
+  .icon-btn.delete:hover { border-color: #f0c0bc; background: var(--error-bg); }
+  .stats-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-bottom: 24px; }
+  .stat-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 18px 20px; }
+  .stat-label { font-size: 12px; color: var(--text-muted); font-weight: 500; text-transform: uppercase; letter-spacing: 0.05em; }
+  .stat-value { font-size: 28px; font-weight: 300; letter-spacing: -0.02em; margin-top: 4px; font-family: 'DM Mono', monospace; }
+  .nearby-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px 20px; display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+  .distance-pill { font-family: 'DM Mono', monospace; font-size: 12px; background: var(--bg); border: 1px solid var(--border); padding: 4px 10px; border-radius: 20px; color: var(--text-muted); flex-shrink: 0; }
+  .auth-wrap { max-width: 400px; margin: 60px auto 0; }
+  .auth-tabs { display: flex; border: 1px solid var(--border); border-radius: var(--radius-sm); overflow: hidden; margin-bottom: 24px; }
+  .auth-tab { flex: 1; padding: 10px; text-align: center; font-size: 13.5px; font-weight: 500; cursor: pointer; background: var(--bg); color: var(--text-muted); border: none; font-family: 'DM Sans', sans-serif; transition: all 0.15s; }
+  .auth-tab.active { background: var(--surface); color: var(--text); }
+  .empty-state { text-align: center; padding: 48px 20px; color: var(--text-muted); }
+  .empty-state .icon { font-size: 32px; margin-bottom: 12px; }
+  .loading { text-align: center; padding: 32px; color: var(--text-muted); font-size: 13px; }
+  .search-row { display: flex; gap: 10px; margin-bottom: 20px; }
+  .search-row input { flex: 1; }
+  .geocode-hint { font-size: 12px; color: var(--text-muted); margin-top: 6px; }
+  .suggest-box { position: absolute; background: white; border: 1px solid var(--border); border-radius: var(--radius-sm); z-index: 99; width: 100%; max-height: 200px; overflow-y: auto; box-shadow: 0 4px 12px rgba(0,0,0,0.08); }
+  .suggest-item { padding: 10px 14px; font-size: 13px; cursor: pointer; border-bottom: 1px solid var(--border); }
+  .suggest-item:hover { background: var(--bg); }
+  .address-wrap { position: relative; }
+
+  /* Dashboard styles */
+  .dash-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-bottom: 28px; }
+  .dash-stat { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 22px 24px; }
+  .dash-stat-icon { font-size: 24px; margin-bottom: 10px; }
+  .dash-stat-value { font-size: 32px; font-weight: 300; font-family: 'DM Mono', monospace; letter-spacing: -0.02em; }
+  .dash-stat-label { font-size: 12px; color: var(--text-muted); margin-top: 4px; font-weight: 500; text-transform: uppercase; letter-spacing: 0.05em; }
+  .dash-welcome { background: var(--accent); color: white; border-radius: var(--radius); padding: 28px 32px; margin-bottom: 24px; display: flex; align-items: center; justify-content: space-between; }
+  .dash-welcome h3 { font-size: 20px; font-weight: 500; }
+  .dash-welcome p { font-size: 13.5px; opacity: 0.7; margin-top: 4px; }
+  .dash-welcome-emoji { font-size: 48px; }
+  .recent-list { display: flex; flex-direction: column; gap: 8px; }
+  .recent-item { display: flex; align-items: center; gap: 14px; padding: 12px 16px; background: var(--bg); border-radius: var(--radius-sm); border: 1px solid var(--border); }
+  .recent-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); flex-shrink: 0; }
+  .recent-name { font-size: 14px; font-weight: 500; }
+  .recent-addr { font-size: 12px; color: var(--text-muted); }
+  .quick-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 16px; }
+  .quick-btn { padding: 16px; border-radius: var(--radius); border: 1px solid var(--border); background: var(--surface); cursor: pointer; text-align: left; font-family: 'DM Sans', sans-serif; transition: all 0.15s; }
+  .quick-btn:hover { border-color: var(--accent); background: var(--bg); }
+  .quick-btn-icon { font-size: 20px; margin-bottom: 8px; }
+  .quick-btn-title { font-size: 14px; font-weight: 500; color: var(--text); }
+  .quick-btn-desc { font-size: 12px; color: var(--text-muted); margin-top: 2px; }
+</style>
+</head>
+<body>
+<div class="app">
+  <aside class="sidebar">
+    <div class="sidebar-logo">
+      <h1>Store Finder</h1>
+      <p>localhost:5000</p>
+    </div>
+    <span class="nav-section">Menu</span>
+    <div class="nav-item" id="nav-dashboard" onclick="showPage('dashboard', this)">
+      <span>🏠</span> Dashboard
+    </div>
+    <div class="nav-item active" id="nav-auth" onclick="showPage('auth', this)">
+      <span>👤</span> Auth
+    </div>
+    <span class="nav-section">Stores</span>
+    <div class="nav-item" id="nav-stores" onclick="showPage('stores', this)">
+      <span>🏪</span> All Stores
+    </div>
+    <div class="nav-item" id="nav-add" onclick="showPage('add', this)">
+      <span>＋</span> Add Store
+    </div>
+    <div class="nav-item" id="nav-nearby" onclick="showPage('nearby', this)">
+      <span>📍</span> Nearby
+    </div>
+    <div class="nav-item" id="nav-distance" onclick="showPage('distance', this)">
+      <span>📏</span> Distance
+    </div>
+    <div class="sidebar-footer">
+      <div style="font-size:11px;color:var(--text-muted);margin-bottom:6px;font-weight:500;">TOKEN</div>
+      <div class="token-badge" id="token-display">Not logged in</div>
+      <button class="btn-logout" id="logout-btn" onclick="logout()">🚪 Log out</button>
+    </div>
+  </aside>
+
+  <main class="main">
+
+    <!-- Dashboard -->
+    <div class="page" id="page-dashboard">
+      <div class="page-header"><h2>Dashboard</h2><p>Overview of your store finder</p></div>
+      <div class="dash-welcome">
+        <div>
+          <h3>Welcome back, <span id="dash-username">there</span>! 👋</h3>
+          <p>Here's what's happening with your stores today.</p>
+        </div>
+        <div class="dash-welcome-emoji">🏪</div>
+      </div>
+      <div class="dash-grid">
+        <div class="dash-stat">
+          <div class="dash-stat-icon">🏪</div>
+          <div class="dash-stat-value" id="dash-total">—</div>
+          <div class="dash-stat-label">Total Stores</div>
+        </div>
+        <div class="dash-stat">
+          <div class="dash-stat-icon">📍</div>
+          <div class="dash-stat-value" id="dash-pages">—</div>
+          <div class="dash-stat-label">Total Pages</div>
+        </div>
+        <div class="dash-stat">
+          <div class="dash-stat-icon">✅</div>
+          <div class="dash-stat-value">Live</div>
+          <div class="dash-stat-label">API Status</div>
+        </div>
+      </div>
+
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;">
+        <div class="card" style="margin-bottom:0">
+          <div style="font-size:13px;font-weight:500;color:var(--text-muted);text-transform:uppercase;letter-spacing:0.06em;margin-bottom:16px;">Recent Stores</div>
+          <div id="dash-recent" class="recent-list"><div class="loading">Loading...</div></div>
+        </div>
+        <div class="card" style="margin-bottom:0">
+          <div style="font-size:13px;font-weight:500;color:var(--text-muted);text-transform:uppercase;letter-spacing:0.06em;margin-bottom:16px;">Quick Actions</div>
+          <div class="quick-actions">
+            <button class="quick-btn" onclick="showPage('add', document.getElementById('nav-add'))">
+              <div class="quick-btn-icon">➕</div>
+              <div class="quick-btn-title">Add Store</div>
+              <div class="quick-btn-desc">Add a new store location</div>
+            </button>
+            <button class="quick-btn" onclick="showPage('nearby', document.getElementById('nav-nearby'))">
+              <div class="quick-btn-icon">📍</div>
+              <div class="quick-btn-title">Find Nearby</div>
+              <div class="quick-btn-desc">Stores within 5km</div>
+            </button>
+            <button class="quick-btn" onclick="showPage('stores', document.getElementById('nav-stores'))">
+              <div class="quick-btn-icon">🏪</div>
+              <div class="quick-btn-title">All Stores</div>
+              <div class="quick-btn-desc">Browse & manage stores</div>
+            </button>
+            <button class="quick-btn" onclick="showPage('distance', document.getElementById('nav-distance'))">
+              <div class="quick-btn-icon">📏</div>
+              <div class="quick-btn-title">Distance</div>
+              <div class="quick-btn-desc">Calculate distances</div>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Auth -->
+    <div class="page active" id="page-auth">
+      <div class="page-header"><h2>Authentication</h2><p>Sign up or log in to get started</p></div>
+      <div class="auth-wrap">
+        <div class="auth-tabs">
+          <button class="auth-tab active" onclick="switchTab('login')">Log in</button>
+          <button class="auth-tab" onclick="switchTab('signup')">Sign up</button>
+        </div>
+        <div class="card">
+          <div id="alert-auth" class="alert"></div>
+          <div id="tab-login">
+            <div class="form-group"><label>Email</label><input type="email" id="login-email" placeholder="sneha@test.com"></div>
+            <div class="form-group"><label>Password</label><input type="password" id="login-password" placeholder="••••••"></div>
+            <button class="btn btn-primary" onclick="login()" style="width:100%">Log in</button>
+          </div>
+          <div id="tab-signup" style="display:none">
+            <div class="form-group"><label>Name</label><input type="text" id="signup-name" placeholder="Sneha"></div>
+            <div class="form-group"><label>Email</label><input type="email" id="signup-email" placeholder="sneha@test.com"></div>
+            <div class="form-group"><label>Password</label><input type="password" id="signup-password" placeholder="min 6 characters"></div>
+            <button class="btn btn-primary" onclick="signup()" style="width:100%">Create account</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- All Stores -->
+    <div class="page" id="page-stores">
+      <div class="page-header"><h2>All Stores</h2><p>Browse, search, and manage your stores</p></div>
+      <div class="stats-row">
+        <div class="stat-card"><div class="stat-label">Total stores</div><div class="stat-value" id="stat-total">—</div></div>
+        <div class="stat-card"><div class="stat-label">Current page</div><div class="stat-value" id="stat-page">—</div></div>
+        <div class="stat-card"><div class="stat-label">Total pages</div><div class="stat-value" id="stat-pages">—</div></div>
+      </div>
+      <div class="search-row">
+        <input type="text" id="search-name" placeholder="Search by store name...">
+        <button class="btn btn-outline" onclick="loadStores()">Search</button>
+        <button class="btn btn-outline" onclick="document.getElementById('search-name').value='';loadStores()">Clear</button>
+      </div>
+      <div id="alert-stores" class="alert"></div>
+      <div id="stores-list" class="store-list"><div class="loading">Loading stores...</div></div>
+      <div style="display:flex;gap:10px;margin-top:16px;justify-content:center;">
+        <button class="btn btn-outline" onclick="changePage(-1)">← Prev</button>
+        <button class="btn btn-outline" onclick="changePage(1)">Next →</button>
+      </div>
+    </div>
+
+    <!-- Add Store -->
+    <div class="page" id="page-add">
+      <div class="page-header"><h2>Add Store</h2><p>Search for a store address — coordinates fill automatically</p></div>
+      <div class="card" style="max-width:540px">
+        <div id="alert-add" class="alert"></div>
+        <div class="form-group"><label>Store name</label><input type="text" id="add-name" placeholder="e.g. DMart, Reliance Fresh"></div>
+        <div class="form-group">
+          <label>Address <span class="label-hint">— type and select from suggestions</span></label>
+          <div class="address-wrap">
+            <div class="input-with-btn">
+              <input type="text" id="add-address" placeholder="e.g. MG Road, Bangalore" oninput="geocodeAddress('add')" autocomplete="off">
+              <button class="btn btn-location" onclick="useMyLocation('add')">📍 My location</button>
+            </div>
+            <div id="add-suggestions" class="suggest-box" style="display:none"></div>
+          </div>
+          <p class="geocode-hint">💡 Type the address and pick from dropdown — lat/lng fills automatically</p>
+        </div>
+        <div class="coords-display">
+          <div class="coord-box" id="add-lat-display">Latitude: —</div>
+          <div class="coord-box" id="add-lng-display">Longitude: —</div>
+        </div>
+        <input type="hidden" id="add-lat">
+        <input type="hidden" id="add-lng">
+        <br>
+        <button class="btn btn-primary" onclick="addStore()">Add store</button>
+      </div>
+    </div>
+
+    <!-- Nearby -->
+    <div class="page" id="page-nearby">
+      <div class="page-header"><h2>Nearby Stores</h2><p>Find stores within 5km — enter your location or use GPS</p></div>
+      <div class="card" style="max-width:540px;margin-bottom:24px;">
+        <div class="form-group">
+          <label>Your location <span class="label-hint">— type address or use GPS</span></label>
+          <div class="address-wrap">
+            <div class="input-with-btn">
+              <input type="text" id="nearby-address" placeholder="e.g. Koramangala, Bangalore" oninput="geocodeAddress('nearby')" autocomplete="off">
+              <button class="btn btn-location" onclick="useMyLocation('nearby')">📍 My location</button>
+            </div>
+            <div id="nearby-suggestions" class="suggest-box" style="display:none"></div>
+          </div>
+          <p class="geocode-hint">💡 Use "My location" for instant GPS detection</p>
+        </div>
+        <div class="coords-display">
+          <div class="coord-box" id="nearby-lat-display">Latitude: —</div>
+          <div class="coord-box" id="nearby-lng-display">Longitude: —</div>
+        </div>
+        <input type="hidden" id="nearby-lat">
+        <input type="hidden" id="nearby-lng">
+        <br>
+        <button class="btn btn-primary" onclick="findNearby()">Find nearby stores</button>
+      </div>
+      <div id="alert-nearby" class="alert"></div>
+      <div id="nearby-results"></div>
+    </div>
+
+    <!-- Distance -->
+    <div class="page" id="page-distance">
+      <div class="page-header"><h2>Distance Calculator</h2><p>See how far each store is from your location</p></div>
+      <div class="card" style="max-width:540px;margin-bottom:24px;">
+        <div class="form-group">
+          <label>Your location <span class="label-hint">— type address or use GPS</span></label>
+          <div class="address-wrap">
+            <div class="input-with-btn">
+              <input type="text" id="dist-address" placeholder="e.g. MG Road, Bangalore" oninput="geocodeAddress('dist')" autocomplete="off">
+              <button class="btn btn-location" onclick="useMyLocation('dist')">📍 My location</button>
+            </div>
+            <div id="dist-suggestions" class="suggest-box" style="display:none"></div>
+          </div>
+          <p class="geocode-hint">💡 Use "My location" for instant GPS detection</p>
+        </div>
+        <div class="coords-display">
+          <div class="coord-box" id="dist-lat-display">Latitude: —</div>
+          <div class="coord-box" id="dist-lng-display">Longitude: —</div>
+        </div>
+        <input type="hidden" id="dist-lat">
+        <input type="hidden" id="dist-lng">
+        <br>
+        <button class="btn btn-primary" onclick="calcDistance()">Calculate distances</button>
+      </div>
+      <div id="alert-distance" class="alert"></div>
+      <div id="distance-results"></div>
+    </div>
+
+  </main>
+</div>
+
+<!-- Edit Modal -->
+<div id="edit-modal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.3);z-index:100;align-items:center;justify-content:center;">
+  <div style="background:white;border-radius:var(--radius);padding:28px;width:480px;border:1px solid var(--border);">
+    <h3 style="font-size:16px;font-weight:500;margin-bottom:20px;">Edit Store</h3>
+    <input type="hidden" id="edit-id">
+    <div class="form-group"><label>Store name</label><input type="text" id="edit-name"></div>
+    <div class="form-group">
+      <label>Address <span class="label-hint">— type to search</span></label>
+      <div class="address-wrap">
+        <input type="text" id="edit-address" oninput="geocodeAddress('edit')" autocomplete="off">
+        <div id="edit-suggestions" class="suggest-box" style="display:none"></div>
+      </div>
+    </div>
+    <div class="coords-display">
+      <div class="coord-box" id="edit-lat-display">Latitude: —</div>
+      <div class="coord-box" id="edit-lng-display">Longitude: —</div>
+    </div>
+    <input type="hidden" id="edit-lat">
+    <input type="hidden" id="edit-lng">
+    <div id="alert-edit" class="alert" style="margin-top:12px"></div>
+    <div style="display:flex;gap:10px;margin-top:16px;">
+      <button class="btn btn-primary" onclick="updateStore()">Save changes</button>
+      <button class="btn btn-outline" onclick="closeEdit()">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const API = 'http://localhost:5000/api';
+let token = localStorage.getItem('token') || '';
+let userName = localStorage.getItem('userName') || '';
+let currentPage = 1;
+let geocodeTimers = {};
+
+updateTokenDisplay();
+if (token) showLogoutBtn();
+
+function updateTokenDisplay() {
+  const el = document.getElementById('token-display');
+  if (token) { el.textContent = token.substring(0,20)+'...'; el.classList.add('has-token'); }
+  else { el.textContent = 'Not logged in'; el.classList.remove('has-token'); }
+}
+
+function showLogoutBtn() {
+  document.getElementById('logout-btn').classList.add('show');
+}
+
+function logout() {
+  if (!confirm('Are you sure you want to log out?')) return;
+  token = ''; userName = '';
+  localStorage.removeItem('token');
+  localStorage.removeItem('userName');
+  updateTokenDisplay();
+  document.getElementById('logout-btn').classList.remove('show');
+  showPage('auth', document.getElementById('nav-auth'));
+}
+
+function showPage(name, el) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+  document.getElementById('page-'+name).classList.add('active');
+  if (el) el.classList.add('active');
+  if (name === 'stores') loadStores();
+  if (name === 'dashboard') loadDashboard();
+}
+
+function showAlert(id, msg, type) {
+  const el = document.getElementById(id);
+  el.textContent = msg; el.className = 'alert show alert-'+type;
+  setTimeout(() => el.classList.remove('show'), 4000);
+}
+
+function switchTab(tab) {
+  document.getElementById('tab-login').style.display = tab==='login'?'block':'none';
+  document.getElementById('tab-signup').style.display = tab==='signup'?'block':'none';
+  document.querySelectorAll('.auth-tab').forEach((t,i) => t.classList.toggle('active', (i===0&&tab==='login')||(i===1&&tab==='signup')));
+}
+
+function geocodeAddress(prefix) {
+  const input = document.getElementById(prefix+'-address').value;
+  clearTimeout(geocodeTimers[prefix]);
+  if (input.length < 3) { document.getElementById(prefix+'-suggestions').style.display='none'; return; }
+  geocodeTimers[prefix] = setTimeout(async () => {
+    try {
+      const res = await fetch(`https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(input)}&format=json&limit=5`);
+      const data = await res.json();
+      showSuggestions(prefix, data);
+    } catch(e) {}
+  }, 400);
+}
+
+function showSuggestions(prefix, results) {
+  const box = document.getElementById(prefix+'-suggestions');
+  if (!results.length) { box.style.display='none'; return; }
+  box.innerHTML = results.map(r => `<div class="suggest-item" onclick="selectAddress('${prefix}','${r.display_name.replace(/'/g,"\\'").replace(/"/g,'\\"')}',${r.lat},${r.lon})">${r.display_name}</div>`).join('');
+  box.style.display = 'block';
+}
+
+function selectAddress(prefix, address, lat, lng) {
+  document.getElementById(prefix+'-address').value = address;
+  document.getElementById(prefix+'-suggestions').style.display = 'none';
+  setCoords(prefix, lat, lng);
+}
+
+function setCoords(prefix, lat, lng) {
+  const latEl = document.getElementById(prefix+'-lat');
+  const lngEl = document.getElementById(prefix+'-lng');
+  const latDisplay = document.getElementById(prefix+'-lat-display');
+  const lngDisplay = document.getElementById(prefix+'-lng-display');
+  if (latEl) latEl.value = lat;
+  if (lngEl) lngEl.value = lng;
+  if (latDisplay) { latDisplay.textContent = 'Lat: '+parseFloat(lat).toFixed(5); latDisplay.classList.add('filled'); }
+  if (lngDisplay) { lngDisplay.textContent = 'Lng: '+parseFloat(lng).toFixed(5); lngDisplay.classList.add('filled'); }
+}
+
+function useMyLocation(prefix) {
+  if (!navigator.geolocation) return alert('Geolocation not supported');
+  navigator.geolocation.getCurrentPosition(pos => {
+    const lat = pos.coords.latitude, lng = pos.coords.longitude;
+    setCoords(prefix, lat, lng);
+    fetch(`https://nominatim.openstreetmap.org/reverse?lat=${lat}&lon=${lng}&format=json`)
+      .then(r => r.json()).then(d => { if (document.getElementById(prefix+'-address')) document.getElementById(prefix+'-address').value = d.display_name; });
+  }, () => alert('Could not get location. Please allow location access.'));
+}
+
+async function signup() {
+  const name = document.getElementById('signup-name').value;
+  const email = document.getElementById('signup-email').value;
+  const password = document.getElementById('signup-password').value;
+  try {
+    const res = await fetch(API+'/auth/signup', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({name,email,password}) });
+    const data = await res.json();
+    if (!res.ok) return showAlert('alert-auth', data.message, 'error');
+    token = data.token; userName = data.name;
+    localStorage.setItem('token', token); localStorage.setItem('userName', userName);
+    updateTokenDisplay(); showLogoutBtn();
+    showAlert('alert-auth', 'Account created! Redirecting...', 'success');
+    setTimeout(() => { document.getElementById('dash-username').textContent = userName; showPage('dashboard', document.getElementById('nav-dashboard')); loadDashboard(); }, 1000);
+  } catch(e) { showAlert('alert-auth', 'Cannot connect to server. Is it running?', 'error'); }
+}
+
+async function login() {
+  const email = document.getElementById('login-email').value;
+  const password = document.getElementById('login-password').value;
+  try {
+    const res = await fetch(API+'/auth/login', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({email,password}) });
+    const data = await res.json();
+    if (!res.ok) return showAlert('alert-auth', data.message, 'error');
+    token = data.token; userName = data.name;
+    localStorage.setItem('token', token); localStorage.setItem('userName', userName);
+    updateTokenDisplay(); showLogoutBtn();
+    showAlert('alert-auth', `Welcome back, ${data.name}!`, 'success');
+    setTimeout(() => { document.getElementById('dash-username').textContent = userName; showPage('dashboard', document.getElementById('nav-dashboard')); loadDashboard(); }, 1000);
+  } catch(e) { showAlert('alert-auth', 'Cannot connect to server. Is it running?', 'error'); }
+}
+
+async function loadDashboard() {
+  try {
+    if (userName) document.getElementById('dash-username').textContent = userName;
+    const res = await fetch(API+'/stores?page=1&limit=5', { headers:{Authorization:'Bearer '+token} });
+    const data = await res.json();
+    if (!res.ok) return;
+    document.getElementById('dash-total').textContent = data.total;
+    document.getElementById('dash-pages').textContent = data.pages;
+    const recent = document.getElementById('dash-recent');
+    if (!data.stores.length) { recent.innerHTML = '<div style="font-size:13px;color:var(--text-muted);">No stores yet. Add your first one!</div>'; return; }
+    recent.innerHTML = data.stores.map(s => `
+      <div class="recent-item">
+        <div class="recent-dot"></div>
+        <div>
+          <div class="recent-name">${s.name}</div>
+          <div class="recent-addr">${s.address}</div>
+        </div>
+      </div>`).join('');
+  } catch(e) {}
+}
+
+async function loadStores() {
+  const name = document.getElementById('search-name').value;
+  const url = `${API}/stores?page=${currentPage}&limit=5${name?'&name='+name:''}`;
+  try {
+    const res = await fetch(url, { headers:{Authorization:'Bearer '+token} });
+    const data = await res.json();
+    if (!res.ok) return showAlert('alert-stores', data.message, 'error');
+    document.getElementById('stat-total').textContent = data.total;
+    document.getElementById('stat-page').textContent = data.page;
+    document.getElementById('stat-pages').textContent = data.pages;
+    const list = document.getElementById('stores-list');
+    if (!data.stores.length) { list.innerHTML = '<div class="empty-state"><div class="icon">🏪</div><p>No stores found</p></div>'; return; }
+    list.innerHTML = data.stores.map(s => `
+      <div class="store-card">
+        <div class="store-info">
+          <h3>${s.name}</h3><p>${s.address}</p>
+          <span class="store-coords">📍 ${s.location.coordinates[1].toFixed(4)}, ${s.location.coordinates[0].toFixed(4)}</span>
+        </div>
+        <div class="store-actions">
+          <button class="icon-btn" onclick="openEdit('${s._id}','${s.name}','${s.address}',${s.location.coordinates[1]},${s.location.coordinates[0]})" title="Edit">✏️</button>
+          <button class="icon-btn delete" onclick="deleteStore('${s._id}')" title="Delete">🗑</button>
+        </div>
+      </div>`).join('');
+  } catch(e) { showAlert('alert-stores', 'Cannot connect to server.', 'error'); }
+}
+
+function changePage(dir) { currentPage = Math.max(1, currentPage+dir); loadStores(); }
+
+async function addStore() {
+  const name = document.getElementById('add-name').value;
+  const address = document.getElementById('add-address').value;
+  const latitude = document.getElementById('add-lat').value;
+  const longitude = document.getElementById('add-lng').value;
+  if (!latitude || !longitude) return showAlert('alert-add', 'Please select an address from the suggestions or use My Location', 'error');
+  try {
+    const res = await fetch(API+'/stores', { method:'POST', headers:{'Content-Type':'application/json', Authorization:'Bearer '+token}, body: JSON.stringify({name,address,latitude:parseFloat(latitude),longitude:parseFloat(longitude)}) });
+    const data = await res.json();
+    if (!res.ok) return showAlert('alert-add', data.message, 'error');
+    showAlert('alert-add', `"${data.name}" added successfully!`, 'success');
+    document.getElementById('add-name').value=''; document.getElementById('add-address').value='';
+    document.getElementById('add-lat').value=''; document.getElementById('add-lng').value='';
+    document.getElementById('add-lat-display').textContent='Latitude: —'; document.getElementById('add-lat-display').classList.remove('filled');
+    document.getElementById('add-lng-display').textContent='Longitude: —'; document.getElementById('add-lng-display').classList.remove('filled');
+  } catch(e) { showAlert('alert-add', 'Cannot connect to server.', 'error'); }
+}
+
+function openEdit(id, name, address, lat, lng) {
+  document.getElementById('edit-id').value=id; document.getElementById('edit-name').value=name;
+  document.getElementById('edit-address').value=address; setCoords('edit', lat, lng);
+  document.getElementById('edit-modal').style.display='flex';
+}
+function closeEdit() { document.getElementById('edit-modal').style.display='none'; }
+
+async function updateStore() {
+  const id = document.getElementById('edit-id').value;
+  const name = document.getElementById('edit-name').value;
+  const address = document.getElementById('edit-address').value;
+  const latitude = document.getElementById('edit-lat').value;
+  const longitude = document.getElementById('edit-lng').value;
+  try {
+    const res = await fetch(`${API}/stores/${id}`, { method:'PUT', headers:{'Content-Type':'application/json', Authorization:'Bearer '+token}, body: JSON.stringify({name,address,latitude:parseFloat(latitude),longitude:parseFloat(longitude)}) });
+    const data = await res.json();
+    if (!res.ok) return showAlert('alert-edit', data.message, 'error');
+    closeEdit(); loadStores();
+  } catch(e) { showAlert('alert-edit', 'Cannot connect to server.', 'error'); }
+}
+
+async function deleteStore(id) {
+  if (!confirm('Delete this store?')) return;
+  try {
+    const res = await fetch(`${API}/stores/${id}`, { method:'DELETE', headers:{Authorization:'Bearer '+token} });
+    const data = await res.json();
+    if (!res.ok) return showAlert('alert-stores', data.message, 'error');
+    showAlert('alert-stores', 'Store deleted.', 'success'); loadStores();
+  } catch(e) { showAlert('alert-stores', 'Cannot connect.', 'error'); }
+}
+
+async function findNearby() {
+  const lat = document.getElementById('nearby-lat').value;
+  const lng = document.getElementById('nearby-lng').value;
+  if (!lat || !lng) return showAlert('alert-nearby', 'Please select your location first', 'error');
+  try {
+    const res = await fetch(`${API}/stores/nearby?lat=${lat}&lng=${lng}`, { headers:{Authorization:'Bearer '+token} });
+    const data = await res.json();
+    if (!res.ok) return showAlert('alert-nearby', data.message, 'error');
+    const el = document.getElementById('nearby-results');
+    if (!data.stores.length) { el.innerHTML='<div class="empty-state"><div class="icon">📍</div><p>No stores found within 5km</p></div>'; return; }
+    el.innerHTML = `<p style="font-size:13px;color:var(--text-muted);margin-bottom:12px;">${data.count} store(s) found within 5km</p>` +
+      data.stores.map(s => `<div class="nearby-card"><div><div style="font-weight:500">${s.name}</div><div style="font-size:13px;color:var(--text-muted)">${s.address}</div></div><span class="distance-pill">📍 Nearby</span></div>`).join('');
+  } catch(e) { showAlert('alert-nearby', 'Cannot connect.', 'error'); }
+}
+
+async function calcDistance() {
+  const lat = document.getElementById('dist-lat').value;
+  const lng = document.getElementById('dist-lng').value;
+  if (!lat || !lng) return showAlert('alert-distance', 'Please select your location first', 'error');
+  try {
+    const res = await fetch(`${API}/stores/distance?lat=${lat}&lng=${lng}`, { headers:{Authorization:'Bearer '+token} });
+    const data = await res.json();
+    if (!res.ok) return showAlert('alert-distance', data.message, 'error');
+    const el = document.getElementById('distance-results');
+    if (!data.length) { el.innerHTML='<div class="empty-state"><p>No stores found</p></div>'; return; }
+    el.innerHTML = data.map(s => `<div class="nearby-card"><div><div style="font-weight:500">${s.store}</div><div style="font-size:13px;color:var(--text-muted)">${s.address}</div></div><span class="distance-pill">📏 ${s.distance}</span></div>`).join('');
+  } catch(e) { showAlert('alert-distance', 'Cannot connect.', 'error'); }
+}
+
+document.addEventListener('click', (e) => {
+  if (!e.target.closest('.address-wrap')) document.querySelectorAll('.suggest-box').forEach(b => b.style.display='none');
+});
+</script>
+</body>
+</html>
